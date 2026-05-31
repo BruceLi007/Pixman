@@ -1,0 +1,5 @@
+﻿node_modules/
+output/*.png
+output/*.jpg
+.env
+*.log

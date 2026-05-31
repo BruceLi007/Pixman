@@ -1,0 +1,198 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>像素人生成 Agent</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- 设置面板 -->
+<div id="settings-overlay" class="settings-overlay"></div>
+<div id="settings-panel" class="settings-panel">
+  <div class="settings-header">
+    <h2>设置</h2>
+    <button class="icon-btn" onclick="closeSettings()">✕</button>
+  </div>
+  <div class="settings-body">
+
+
+    <div id="manualSettings">
+            <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border-light)">视觉模型（识图）</div>
+        <div class="s-field">
+          <label>服务商</label>
+          <select id="visionProvider" onchange="onVisionProviderChange()"></select>
+        </div>
+        <div class="s-field">
+          <label>API 地址</label>
+          <input type="text" id="visionBaseUrl" placeholder="https://api.siliconflow.cn/v1">
+        </div>
+        <div class="s-field">
+          <label>API Key</label>
+          <div class="api-row">
+            <input type="password" id="visionApiKey" placeholder="sk-..." autocomplete="off">
+            <button class="btn-xs" onclick="toggleKeyVisibility('visionApiKey')">👁</button>
+            <button class="btn-xs" onclick="useVisionSameKey()" title="复用推理模型的 Key">⤴</button>
+          </div>
+        </div>
+        <div class="s-field">
+          <label>模型</label>
+          <input type="text" id="visionModel" placeholder="Qwen/Qwen2-VL-72B-Instruct">
+          <div id="visionModelList" class="s-hint"></div>
+        </div>
+      </div>
+      <div style="margin-bottom:20px">
+        <div style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border-light)">推理 / 文本模型</div>
+        <div class="s-field">
+          <label>服务商</label>
+          <select id="analysisProvider" onchange="onAnalysisProviderChange()"></select>
+        </div>
+        <div class="s-field">
+          <label>API 地址</label>
+          <input type="text" id="analysisBaseUrl" placeholder="https://api.openai.com/v1">
+        </div>
+        <div class="s-field">
+          <label>API Key</label>
+          <div class="api-row">
+            <input type="password" id="analysisApiKey" placeholder="sk-..." autocomplete="off">
+            <button class="btn-xs" onclick="toggleKeyVisibility('analysisApiKey')">👁</button>
+          </div>
+        </div>
+        <div class="s-field">
+          <label>模型</label>
+          <input type="text" id="analysisModel" placeholder="gpt-4o">
+          <div id="analysisModelList" class="s-hint"></div>
+        </div>
+      </div>
+
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--border-light)">图片生成模型</div>
+        <div class="s-field">
+          <label>服务商</label>
+          <select id="imageProvider" onchange="onImageProviderChange()"></select>
+        </div>
+        <div class="s-field">
+          <label>API 地址</label>
+          <input type="text" id="imageBaseUrl" placeholder="https://api.openai.com/v1">
+        </div>
+        <div class="s-field">
+          <label>API Key</label>
+          <div class="api-row">
+            <input type="password" id="imageApiKey" placeholder="sk-..." autocomplete="off">
+            <button class="btn-xs" onclick="toggleKeyVisibility('imageApiKey')">👁</button>
+            <button class="btn-xs" onclick="useSameKey()" title="复用推理模型的 Key">⤴</button>
+          </div>
+        </div>
+        <div class="s-field">
+          <label>模型</label>
+          <input type="text" id="imageModel" placeholder="dall-e-3">
+          <div id="imageModelList" class="s-hint"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="s-actions">
+      <button class="btn-ghost" onclick="validateKey()">测试连接</button>
+      <button class="btn-solid" onclick="saveSettings()">保存</button>
+    </div>
+    <div id="settingMessage" class="s-msg"></div>
+  </div>
+</div>
+
+<!-- 顶部栏 -->
+<header class="top-bar">
+  <span class="logo">像素人生成 Agent</span>
+  <div class="top-bar-right">
+    <span id="status-indicator" class="status-dot"></span>
+    <span id="status-text" class="status-text">检查中...</span>
+    <button class="icon-btn" onclick="openSettings()" title="API 配置">⚙</button>
+  </div>
+</header>
+
+<main class="main-layout">
+  <section class="panel">
+    <div class="panel-title">角色输入</div>
+    <div class="input-section">
+      <label for="descInput">文字描述</label>
+      <textarea id="descInput" class="mini" placeholder="输入角色名称或描述，例如：黑袍纠察队的祖国人&#10;或：一个戴着草帽、穿着红色背心的少年"></textarea>
+    </div>
+    <div class="divider">或</div>
+    <div class="input-section">
+      <label>上传参考图</label>
+      <div id="uploadZone" class="upload-zone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-label">点击上传图片</div>
+        <div class="upload-hint">PNG / JPG / WebP</div>
+        <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="onFileSelected(event)">
+      </div>
+      <div id="previewContainer" class="preview-wrap" style="display:none">
+        <img id="previewImg" alt="参考图">
+        <button class="preview-remove" onclick="removeFile()">✕</button>
+      </div>
+    </div>
+
+    <div class="input-section">
+      <label>细节参考图（可选）</label>
+      <div style="font-size:11px;color:var(--text-tertiary);margin-bottom:8px;line-height:1.5">上传角色特定部位的图片并添加描述，帮助更精确生成对应细节</div>
+      <div id="refList"></div>
+      <button class="btn-ghost" onclick="addRefImage()" style="width:100%;margin-top:6px;padding:6px;font-size:12px">+ 添加参考图</button>
+    </div>
+
+    <button id="generateBtn" class="btn-primary" onclick="startGeneration()">
+      <span class="btn-text">生成像素人</span>
+      <span class="btn-loading" style="display:none">生成中…</span>
+    </button>
+  </section>
+
+  <section class="panel chain-panel" id="chainPanel">
+    <div class="panel-title">推理链路</div>
+    <div class="chain-empty" id="chainEmpty">
+      <div class="chain-empty-text">输入角色后点击生成<br>将展示完整的推理过程</div>
+    </div>
+    <div id="chainContent" style="display:none">
+      <div class="chain-step" id="step1">
+        <div class="step-header">
+          <span class="step-num">1</span>
+          <span class="step-label">角色识别</span>
+          <span class="step-status" id="step1Status">等待中</span>
+        </div>
+        <div class="step-body" id="step1Body"></div>
+      </div>
+      <div class="chain-step" id="step2">
+        <div class="step-header">
+          <span class="step-num">2</span>
+          <span class="step-label">特征抽取</span>
+          <span class="step-status" id="step2Status">等待中</span>
+        </div>
+        <div class="step-body" id="step2Body"></div>
+      </div>
+      <div class="chain-step" id="step3">
+        <div class="step-header">
+          <span class="step-num">3</span>
+          <span class="step-label">像素化映射</span>
+          <span class="step-status" id="step3Status">等待中</span>
+        </div>
+        <div class="step-body" id="step3Body"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="resultPanel">
+    <div class="panel-title">九宫格</div>
+    <div class="result-empty" id="resultEmpty">
+      <div class="result-empty-text">像素角色将展示在这里</div>
+    </div>
+    <div class="result-loading" id="resultLoading" style="display:none">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">正在生成像素人</div>
+      <div class="loading-bar"><div class="loading-fill" id="loadingFill"></div></div>
+      <div class="loading-sub" id="loadingSub">分析角色特征中…</div>
+    </div>
+    <div id="resultGrid" class="result-grid" style="display:none"></div>
+  </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
